@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { app } from 'electron';
 import { join } from 'path';
 import { migrateLegacyDbFiles } from './legacy-migration';
-import type { TaskRecord, TimeEntryRecord } from '../shared/types';
+import type { PresenceEventRecord, TaskRecord, TimeEntryRecord } from '../shared/types';
 
 let db: Database.Database | null = null;
 
@@ -28,6 +28,15 @@ export function initDb(): void {
       duration_seconds INTEGER,
       sync_status TEXT,
       last_heartbeat TEXT
+    );
+
+    -- Laptop on/off events (sleep, lock, quit...) waiting to be sent with the next presence ping.
+    CREATE TABLE IF NOT EXISTS presence_events (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      employee_id TEXT,
+      sent INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS tasks_cache (
@@ -144,6 +153,39 @@ function rowToTask(row: any): TaskRecord {
       : null,
     parentId: row.parent_id ?? null,
   };
+}
+
+export function queuePresenceEvent(event: PresenceEventRecord): void {
+  getDb()
+    .prepare(`INSERT OR IGNORE INTO presence_events (id, type, occurred_at, employee_id, sent) VALUES (@id, @type, @occurredAt, @employeeId, 0)`)
+    .run(event);
+}
+
+/** Oldest first, only the signed-in employee's: a shared laptop must not send one person's events under another's session. */
+export function getUnsentPresenceEvents(limit: number, employeeId: string | null): PresenceEventRecord[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT id, type, occurred_at, employee_id FROM presence_events
+       WHERE sent = 0 AND (employee_id IS ? OR employee_id IS NULL)
+       ORDER BY occurred_at ASC LIMIT ?`,
+    )
+    .all(employeeId, limit) as Array<{ id: string; type: PresenceEventRecord['type']; occurred_at: string; employee_id: string | null }>;
+  return rows.map((r) => ({ id: r.id, type: r.type, occurredAt: r.occurred_at, employeeId: r.employee_id }));
+}
+
+export function markPresenceEventsSent(ids: string[]): void {
+  if (ids.length === 0) return;
+  const database = getDb();
+  const mark = database.prepare(`UPDATE presence_events SET sent = 1 WHERE id = ?`);
+  database.transaction((list: string[]) => {
+    for (const id of list) mark.run(id);
+  })(ids);
+}
+
+/** Drops delivered events, and undelivered ones older than the server would accept anyway (72 hours). */
+export function prunePresenceEvents(): void {
+  const cutoff = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+  getDb().prepare(`DELETE FROM presence_events WHERE sent = 1 OR occurred_at < ?`).run(cutoff);
 }
 
 export function getCachedTasks(): TaskRecord[] {
