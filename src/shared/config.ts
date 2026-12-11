@@ -10,6 +10,15 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
 /** If a heartbeat runs this much later than scheduled the machine was asleep (JS is frozen then) - the gap is not tracked time. */
 export const SLEEP_GAP_MS = HEARTBEAT_INTERVAL_MS * 2;
 
+/** How often the app tells the server this laptop is on (ms). The server may change it in its answer. */
+export const PRESENCE_INTERVAL_MS = 60_000;
+
+/** Most queued power events sent in one ping; a longer backlog goes out in several pings. */
+export const PRESENCE_MAX_BATCH = 200;
+
+/** After a wake-up or unlock, ping this soon (ms) instead of waiting for the next tick: the network needs a moment to come back. */
+export const PRESENCE_RESUME_PING_DELAY_MS = 3_000;
+
 /** Debounced sync-worker cadence (ms) — spec calls for ~15-20s. */
 export const SYNC_INTERVAL_MS = 18_000;
 
