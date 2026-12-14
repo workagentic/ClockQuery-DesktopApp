@@ -1,6 +1,6 @@
 {
   "name": "clockquery-desktop",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "ClockQuery desktop app (Electron + React + TypeScript)",
   "main": "./out/main/main.js",
   "type": "commonjs",

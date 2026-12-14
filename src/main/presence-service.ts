@@ -7,6 +7,7 @@ import type { PresenceEventType } from '../shared/types';
 import { apiFetch, ApiError } from './api-client';
 import { currentEmployeeId } from './timer-service';
 import { describeError } from './error-utils';
+import { localIpAddress } from './local-ip';
 import { getUnsentPresenceEvents, markPresenceEventsSent, prunePresenceEvents, queuePresenceEvent } from './local-db';
 
 /**
@@ -97,6 +98,7 @@ export function ping(): Promise<void> {
         body: JSON.stringify({
           appVersion: app.getVersion(),
           osPlatform: osPlatform(),
+          localIp: localIpAddress(),
           events: batch.map((e) => ({ id: e.id, type: e.type, occurredAt: toServerTime(e.occurredAt) })),
         }),
       });
