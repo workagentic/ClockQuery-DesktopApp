@@ -17,6 +17,7 @@ import {
   hasActiveTimer,
 } from './timer-service';
 import { startSyncWorker, stopSyncWorker, runSyncCycle } from './sync-worker';
+import { sayGoodbye, startPresence, stopPresence } from './presence-service';
 import { createTrayIcon } from './tray-icon';
 import { loadFlyoutAnchor, saveFlyoutAnchor } from './window-position-store';
 import { wireAutoUpdater, checkForUpdatesNow } from './updater';
@@ -90,6 +91,10 @@ if (!gotSingleInstanceLock) {
 // pause+sync below completes, so that second call falls straight through
 // instead of preventDefault()-ing forever.
 let quitInProgress = false;
+
+// The app tells the server it is quitting (presence-service) before anything else the quit does; this makes that happen once.
+let presenceGoodbyeDone = false;
+const PRESENCE_GOODBYE_TIMEOUT_MS = 2_000;
 
 // The task picker is hidden, not destroyed, when closed (Alt+F4), so it comes back instantly and the timer bar
 // takes over. Only a real quit or a logout teardown may actually close it.
@@ -569,6 +574,7 @@ async function bootstrapAfterAuth() {
     logCrash('bootstrapAfterAuth: runSyncCycle failed, continuing anyway', err);
   }
   startSyncWorker();
+  startPresence();
   if (findUnresolvedTimer()) {
     showTaskPicker();
   } else {
@@ -620,6 +626,7 @@ function handleLogout() {
     stopTimer();
   }
   stopSyncWorker();
+  stopPresence();
   // Without this, pairing.ts's module-level status stays stuck at whatever
   // it was left at after the original successful pairing ('paired') —
   // reopening the pairing window would then read that stale status via
@@ -683,6 +690,17 @@ if (gotSingleInstanceLock) {
   });
 
   app.on('before-quit', (event) => {
+    // First, tell the server this laptop's app is closing (best effort, never more than 2 s), whatever else the quit does.
+    // app.quit() below fires this handler again, and the second pass continues with the timer logic as before.
+    if (!presenceGoodbyeDone) {
+      presenceGoodbyeDone = true;
+      event.preventDefault();
+      sayGoodbye(PRESENCE_GOODBYE_TIMEOUT_MS)
+        .catch((err) => logCrash('presence goodbye on quit', err))
+        .finally(() => app.quit());
+      return;
+    }
+
     allowPickerClose = true;
     if (quitInProgress || !hasActiveTimer()) {
       stopSyncWorker();

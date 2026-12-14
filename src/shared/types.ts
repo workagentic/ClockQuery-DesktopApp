@@ -7,6 +7,17 @@ export interface ApiEnvelope<T> {
   data: T;
 }
 
+/** What the app reports about the laptop (see main/presence-service.ts). */
+export type PresenceEventType = 'app_start' | 'suspend' | 'resume' | 'lock' | 'unlock' | 'shutdown' | 'app_quit';
+
+/** A queued presence event; `employeeId` is who was signed in when it happened. */
+export interface PresenceEventRecord {
+  id: string;
+  type: PresenceEventType;
+  occurredAt: string;
+  employeeId: string | null;
+}
+
 /** Shape of `data` for every paginated list endpoint (tasks, clients, etc). */
 export interface PaginatedResult<T> {
   data: T[];
