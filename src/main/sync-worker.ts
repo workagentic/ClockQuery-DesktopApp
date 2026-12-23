@@ -74,6 +74,8 @@ export async function runSyncCycle(): Promise<SyncResult> {
           durationSeconds: entry.durationSeconds,
           syncStatus: entry.syncStatus,
           lastHeartbeat: entry.lastHeartbeat ?? undefined,
+          // Left out when empty, so entries without one still sync to a backend that predates the field.
+          description: entry.description ?? undefined,
         })),
       }),
     });

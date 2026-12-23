@@ -151,8 +151,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   // --- timer -----------------------------------------------------------
   ipcMain.handle('timer:getActive', async () => getSnapshot());
-  ipcMain.handle('timer:start', async (_evt, taskId: string, taskTitle?: string | null) =>
-    startTimer(taskId, taskTitle),
+  ipcMain.handle('timer:start', async (_evt, taskId: string, taskTitle?: string | null, description?: string | null) =>
+    startTimer(taskId, taskTitle, description),
   );
   ipcMain.handle('timer:pause', async () => pauseTimer());
   ipcMain.handle('timer:resume', async () => resumeTimer());
