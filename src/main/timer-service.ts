@@ -151,7 +151,7 @@ export function getSnapshot(): TimerSnapshot {
  * Omitted only for callers that don't have it up front; falls back to a
  * synchronous local-cache read (still no network) in that case.
  */
-export function startTimer(taskId: string, taskTitle?: string | null): TimeEntryRecord {
+export function startTimer(taskId: string, taskTitle?: string | null, description?: string | null): TimeEntryRecord {
   if (activeLocalId) {
     throw new Error('timer-service: a timer is already active; stop it before starting a new one');
   }
@@ -169,6 +169,7 @@ export function startTimer(taskId: string, taskTitle?: string | null): TimeEntry
     durationSeconds: 0,
     syncStatus: 'pending',
     lastHeartbeat: nowIso,
+    description: description?.replace(/\s+/g, ' ').trim() || null,
   };
   insertTimeEntry(entry); // synchronous, crash-safe write
 

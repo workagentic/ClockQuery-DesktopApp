@@ -78,7 +78,12 @@ export function TimerWidget() {
   // timer-service.ts) from the picker's own click or the local task cache,
   // never from a tasks:list() round trip. That's what makes the name appear
   // the instant a task is picked instead of ~5s later.
-  const displayName = snapshot.taskTitle || 'No Task';
+  // A long description is shortened here (the bar grows to fit its text); hovering shows it in full.
+  const description = snapshot.entry?.description ?? '';
+  const characters = Array.from(description);
+  const shortDescription = characters.length > 40 ? `${characters.slice(0, 40).join('')}…` : description;
+  const taskName = snapshot.taskTitle || 'No Task';
+  const displayName = shortDescription ? `${taskName} · ${shortDescription}` : taskName;
 
   // The bar's window has a fixed pixel size — a long task title would
   // otherwise get clipped/truncated by the .bar-task-name ellipsis. Instead,
@@ -210,7 +215,7 @@ export function TimerWidget() {
           className="bar-task-name"
           onMouseDown={stopMouseDown}
           onClick={handleOpenPicker}
-          title="Pick a task"
+          title={description ? `${description}\nPick a task` : 'Pick a task'}
         >
           {displayName}
         </button>

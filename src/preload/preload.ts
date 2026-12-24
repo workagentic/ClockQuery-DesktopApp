@@ -28,7 +28,8 @@ const bridge: DesktopBridge = {
   },
   timer: {
     getActive: () => ipcRenderer.invoke('timer:getActive'),
-    start: (taskId: string, taskTitle?: string | null) => ipcRenderer.invoke('timer:start', taskId, taskTitle),
+    start: (taskId: string, taskTitle?: string | null, description?: string | null) =>
+      ipcRenderer.invoke('timer:start', taskId, taskTitle, description),
     pause: () => ipcRenderer.invoke('timer:pause'),
     resume: () => ipcRenderer.invoke('timer:resume'),
     stop: () => ipcRenderer.invoke('timer:stop'),

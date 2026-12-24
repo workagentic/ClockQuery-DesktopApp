@@ -33,3 +33,6 @@ export const AUTO_RESUME_DELAY_MS = 30_000;
 
 /** Timer bar flyout height (see TimerWidget.tsx) — what the renderer requests when resizing for a long task title; main.ts clamps to its own bounds regardless. */
 export const TIMER_BAR_HEIGHT = 48;
+
+/** Longest description of a time entry; the backend column holds the same. */
+export const DESCRIPTION_MAX_LENGTH = 200;

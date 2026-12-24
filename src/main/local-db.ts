@@ -49,6 +49,7 @@ export function initDb(): void {
   `);
 
   migrateTasksCacheSchema(database);
+  migrateTimeEntriesSchema(database);
 }
 
 // tasks_cache predates the Client entity — CREATE TABLE IF NOT EXISTS above is
@@ -71,6 +72,14 @@ function migrateTasksCacheSchema(database: Database.Database): void {
   }
 }
 
+/** Adds the columns an existing install's time_entries table predates; rows already there get NULL. */
+function migrateTimeEntriesSchema(database: Database.Database): void {
+  const columns = database.prepare(`PRAGMA table_info(time_entries)`).all() as Array<{ name: string }>;
+  if (!columns.some((c) => c.name === 'description')) {
+    database.exec(`ALTER TABLE time_entries ADD COLUMN description TEXT`);
+  }
+}
+
 function rowToEntry(row: any): TimeEntryRecord {
   return {
     localId: row.local_id,
@@ -81,14 +90,15 @@ function rowToEntry(row: any): TimeEntryRecord {
     durationSeconds: row.duration_seconds,
     syncStatus: row.sync_status,
     lastHeartbeat: row.last_heartbeat,
+    description: row.description ?? null,
   };
 }
 
 export function insertTimeEntry(entry: TimeEntryRecord): void {
   getDb()
     .prepare(
-      `INSERT INTO time_entries (local_id, task_id, employee_id, start_time, end_time, duration_seconds, sync_status, last_heartbeat)
-       VALUES (@localId, @taskId, @employeeId, @startTime, @endTime, @durationSeconds, @syncStatus, @lastHeartbeat)`,
+      `INSERT INTO time_entries (local_id, task_id, employee_id, start_time, end_time, duration_seconds, sync_status, last_heartbeat, description)
+       VALUES (@localId, @taskId, @employeeId, @startTime, @endTime, @durationSeconds, @syncStatus, @lastHeartbeat, @description)`,
     )
     .run(entry);
 }
@@ -106,7 +116,8 @@ export function updateTimeEntry(localId: string, patch: Partial<TimeEntryRecord>
          end_time = @endTime,
          duration_seconds = @durationSeconds,
          sync_status = @syncStatus,
-         last_heartbeat = @lastHeartbeat
+         last_heartbeat = @lastHeartbeat,
+         description = @description
        WHERE local_id = @localId`,
     )
     .run(merged);

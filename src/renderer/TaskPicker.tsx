@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { TaskRecord, TimerSnapshot, UnresolvedTimerInfo } from '../shared/types';
+import { DESCRIPTION_MAX_LENGTH } from '../shared/config';
 import logoIcon from './assets/clockquery-mark.png';
 
 /** Chevron-right that rotates 90° open — an actual vector icon instead of the previous ▸/▾ text glyphs, so it stays crisp at a larger size. */
@@ -53,6 +54,7 @@ export function TaskPicker() {
   const [appVersion, setAppVersion] = useState('');
   const [pendingTask, setPendingTask] = useState<TaskRecord | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [description, setDescription] = useState('');
   // Manually opened/closed folders, keyed by id (a client id, or a task's own
   // id at any depth — subtasks toggle the same way their parent client does)
   // — ignored while searching (every branch with a match force-opens instead,
@@ -175,7 +177,7 @@ export function TaskPicker() {
   // next debounced sync tick, then starts the newly picked task. Works the
   // same whether `task` is top-level or nested at any depth — the timer
   // itself has no concept of hierarchy, it just tracks a task id.
-  async function switchToTask(task: TaskRecord) {
+  async function switchToTask(task: TaskRecord, text: string) {
     setBusyTaskId(task.id);
     try {
       await window.api.timer.stop();
@@ -184,36 +186,36 @@ export function TaskPicker() {
       } catch {
         // Non-fatal — the background sync worker keeps retrying regardless.
       }
-      await window.api.timer.start(task.id, task.title);
+      await window.api.timer.start(task.id, task.title, text);
       await window.api.tasks.closePicker();
     } finally {
       setBusyTaskId(null);
     }
   }
 
+  // Every pick asks for the optional description first. Picking the running task
+  // again opens it pre-filled, so the text can be changed.
   function handlePick(task: TaskRecord) {
-    if (activeSnapshot.entry) {
-      // Already tracking this exact task — nothing to switch, so don't stop
-      // and restart it (that would end the current time entry and start a
-      // brand new one for the same task instead of just continuing it).
-      if (activeSnapshot.entry.taskId === task.id) {
-        window.api.tasks.closePicker();
-        return;
-      }
-      setPendingTask(task);
-      return;
-    }
-    switchToTask(task);
+    const running = activeSnapshot.entry;
+    setDescription(running?.taskId === task.id ? (running.description ?? '') : '');
+    setPendingTask(task);
   }
 
-  async function confirmSwitch() {
+  async function confirmStart(event: FormEvent) {
+    event.preventDefault();
     if (!pendingTask) return;
     const task = pendingTask;
     setPendingTask(null);
-    await switchToTask(task);
+    const running = activeSnapshot.entry;
+    // Same task and same text: keep the current entry running instead of splitting it.
+    if (running?.taskId === task.id && (running.description ?? '') === description.replace(/\s+/g, ' ').trim()) {
+      await window.api.tasks.closePicker();
+      return;
+    }
+    await switchToTask(task, description);
   }
 
-  function cancelSwitch() {
+  function cancelStart() {
     setPendingTask(null);
   }
 
@@ -370,20 +372,38 @@ export function TaskPicker() {
 
         {pendingTask && (
           <div className="confirm-overlay">
-            <div className="confirm-box">
+            <form
+              className="confirm-box"
+              onSubmit={confirmStart}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') cancelStart();
+              }}
+            >
               <p>
-                A timer for &ldquo;{activeTaskTitle}&rdquo; is currently running. Stop it, save the
-                time, and start &ldquo;{pendingTask.title}&rdquo; instead?
+                <strong>{pendingTask.client?.name ?? 'No client'}</strong> &rsaquo; {pendingTask.title}
               </p>
+              <input
+                className="task-search"
+                type="text"
+                autoFocus
+                maxLength={DESCRIPTION_MAX_LENGTH}
+                placeholder="Description (optional)"
+                aria-label="Description (optional)"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+              {activeSnapshot.entry && activeSnapshot.entry.taskId !== pendingTask.id && (
+                <p className="muted">The timer for &ldquo;{activeTaskTitle}&rdquo; will be stopped and saved.</p>
+              )}
               <div className="confirm-actions">
-                <button className="btn-primary" onClick={confirmSwitch} disabled={busyTaskId === pendingTask.id}>
-                  {busyTaskId === pendingTask.id ? 'Switching…' : 'Yes, switch'}
+                <button type="submit" className="btn-primary">
+                  Start
                 </button>
-                <button onClick={cancelSwitch} disabled={busyTaskId === pendingTask.id}>
+                <button type="button" onClick={cancelStart}>
                   Cancel
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         )}
       </div>

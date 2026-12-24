@@ -90,6 +90,8 @@ export interface TimeEntryRecord {
   durationSeconds: number;
   syncStatus: 'pending' | 'synced' | 'recovered';
   lastHeartbeat: string | null;
+  /** Optional one line the employee typed on what this time is for. */
+  description: string | null;
 }
 
 export interface TimerSnapshot {
@@ -135,7 +137,7 @@ export interface DesktopBridge {
   timer: {
     getActive: () => Promise<TimerSnapshot>;
     /** taskTitle is the already-known title from the picker's own click - see timer-service.ts's startTimer(). */
-    start: (taskId: string, taskTitle?: string | null) => Promise<TimeEntryRecord>;
+    start: (taskId: string, taskTitle?: string | null, description?: string | null) => Promise<TimeEntryRecord>;
     pause: () => Promise<TimeEntryRecord | null>;
     resume: () => Promise<TimeEntryRecord | null>;
     stop: () => Promise<TimeEntryRecord | null>;
